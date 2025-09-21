@@ -40,7 +40,7 @@ async function createKickPlayer() {
   const buffer = await Tone.Offline(async ({ transport }) => {
     const kickSynth = new Tone.MembraneSynth({
       pitchDecay: 0.08,
-      octaves: 6,
+      octaves: 4,
       oscillator: { type: "sine", phase: 0 },
       envelope: { attack: 0.001, decay: 0.8, sustain: 0.1, release: 0.5 }
     }).toDestination();
