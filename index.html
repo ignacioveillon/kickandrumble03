@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kick and Rumble (140 BPM)</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+  body { font-family: Arial; background:#111; color:#fff; text-align:center; padding:40px; }
+  button,input[type=range]{margin:8px;padding:12px;border-radius:8px;font-size:16px;cursor:pointer;}
+  button{border:none;background:#4cafef;color:#000;}
+  button:hover{background:#3a9dd9;}
+  input[type=range]{width:300px;}
+  .slider-container{margin:4px; display:flex; align-items:center; justify-content:center;}
+  .slider-container span{width:60px;margin-left:10px;text-align:left;}
+</style>
+</head>
+<body>
+<h1>Kick and Rumble at 140 BPM</h1>
+
+<div>
+  <button id="startBtn">Start</button>
+  <button id="stopBtn">Stop</button>
+</div>
+
+<div class="slider-container">
+  <label for="kickVolume">Kick Volume:</label>
+  <input type="range" id="kickVolume" min="0" max="1" step="0.01" value="0.5">
+  <span id="kickVolValue">0.50</span>
+</div>
+
+<div class="slider-container">
+  <label for="rumbleVolume">Rumble Volume:</label>
+  <input type="range" id="rumbleVolume" min="0" max="1" step="0.01" value="0.5">
+  <span id="rumbleVolValue">0.50</span>
+</div>
+
+<script>
+async function createKickPlayer() {
+  // === 1. Render MembraneSynth kick offline ===
+  const buffer = await Tone.Offline(async ({ transport }) => {
+    const kickSynth = new Tone.MembraneSynth({
+      pitchDecay: 0.08,
+      octaves: 6,
+      oscillator: { type: "sine", phase: 0 },
+      envelope: { attack: 0.001, decay: 0.8, sustain: 0.1, release: 0.5 }
+    }).toDestination();
+
+    kickSynth.triggerAttackRelease("C1", "1n", 0);
+  }, 1.0);
+
+  // === 2. Create Players ===
+  const kickPlayerClean = new Tone.Player(buffer);
+  const kickPlayerRumble = new Tone.Player(buffer);
+
+  // === 3. Volume GAIN nodes ===
+  const cleanGain = new Tone.Gain(0.5).toDestination();
+  const rumbleGain = new Tone.Gain(0.5); // effects will connect later
+
+  // === 4. Rumble Effects Chain ===
+  const distortion = new Tone.Distortion(0.4);
+  const filter = new Tone.Filter(60, "lowpass");
+  const eq = new Tone.EQ3({ low: +6, mid: 0, high: -6 });
+  const comp = new Tone.Compressor({ threshold: -24, ratio: 6 });
+  const reverb = new Tone.Reverb({ decay: 2, wet: 0.3 });
+
+  rumbleGain.chain(distortion, filter, eq, comp, reverb, Tone.Destination);
+
+  // Connect clean kick directly
+  kickPlayerClean.connect(cleanGain);
+
+  // Connect rumble kick through gain -> effects
+  kickPlayerRumble.connect(rumbleGain);
+
+  // === 5. Transport Setup ===
+  Tone.Transport.bpm.value = 140;
+  Tone.Transport.scheduleRepeat(time => {
+    kickPlayerClean.start(time);
+    kickPlayerRumble.start(time);
+  }, "4n");
+
+  // === 6. Kick Volume Slider ===
+  const kickSlider = document.getElementById("kickVolume");
+  const kickValue = document.getElementById("kickVolValue");
+  kickSlider.addEventListener("input", () => {
+    cleanGain.gain.value = parseFloat(kickSlider.value);
+    kickValue.textContent = parseFloat(kickSlider.value).toFixed(2);
+  });
+
+  // === 7. Rumble Volume Slider ===
+  const rumbleSlider = document.getElementById("rumbleVolume");
+  const rumbleValue = document.getElementById("rumbleVolValue");
+  rumbleSlider.addEventListener("input", () => {
+    rumbleGain.gain.value = parseFloat(rumbleSlider.value);
+    rumbleValue.textContent = parseFloat(rumbleSlider.value).toFixed(2);
+  });
+
+  // === 8. Transport Buttons ===
+  document.getElementById("startBtn").addEventListener("click", async () => { await Tone.start(); Tone.Transport.start(); });
+  document.getElementById("stopBtn").addEventListener("click", () => { Tone.Transport.stop(); });
+}
+
+createKickPlayer();
+</script>
+</body>
+</html>
